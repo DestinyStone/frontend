@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contact Management System</title>
+    <script src="/static/js/vue.js"></script>
+    <script src="/static/js/index.js"></script>
+    <link rel="stylesheet" href="/static/css/index.css">
+    <script src="/static/js/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button.danger {
+            background-color: #dc3545;
+        }
+        button.danger:hover {
+            background-color: #c82333;
+        }
+        .card {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #ddd;
+        }
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            margin-bottom: -1px;
+        }
+        .tab.active {
+            border-color: #ddd #ddd #fff;
+            border-radius: 4px 4px 0 0;
+            background: white;
+        }
+        .contact-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .error {
+            color: #dc3545;
+            margin-top: 5px;
+        }
+        .success {
+            color: #28a745;
+            margin-top: 5px;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 400px;
+            max-width: 90%;
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div class="container">
+        <!-- Login/Register Section -->
+        <div v-if="!currentUser">
+            <div class="tabs">
+                <div class="tab" :class="{active: activeTab === 'login'}" @click="activeTab = 'login'">Login</div>
+                <div class="tab" :class="{active: activeTab === 'register'}" @click="activeTab = 'register'">Register</div>
+            </div>
+
+            <!-- Login Form -->
+            <div v-if="activeTab === 'login'">
+                <form @submit.prevent="login">
+                    <div class="form-group">
+                        <label>Username:</label>
+                        <input type="text" v-model="loginForm.username" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password:</label>
+                        <input type="password" v-model="loginForm.password" required>
+                    </div>
+                    <button type="submit" style="width: 100%">Login</button>
+                    <div v-if="message" :class="messageType">[[ message ]]</div>
+                </form>
+            </div>
+
+            <!-- Register Form -->
+            <div v-if="activeTab === 'register'">
+                <form @submit.prevent="register">
+                    <div class="form-group">
+                        <label>Username:</label>
+                        <input type="text" v-model="registerForm.username" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password:</label>
+                        <input type="password" v-model="registerForm.password" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Nickname:</label>
+                        <input type="text" v-model="registerForm.nickname" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Real Name:</label>
+                        <input type="text" v-model="registerForm.realname" required>
+                    </div>
+                    <button type="submit" style="width: 100%">Register</button>
+                    <div v-if="message" :class="messageType">[[ message ]]</div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Main Application -->
+        <div v-else>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>Welcome, [[ currentUser.nickname ]]!</h2>
+                <div>
+                    <button @click="showProfileModal = true">Profile</button>
+                    <button @click="logout">Logout</button>
+                </div>
+            </div>
+
+            <!-- Profile Modal -->
+            <div v-if="showProfileModal" class="modal-overlay">
+                <div class="modal-content">
+                    <h3>Update Profile</h3>
+                    <form @submit.prevent="updateProfile">
+                        <div class="form-group">
+                            <label>Nickname:</label>
+                            <input type="text" v-model="profileForm.nickname" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Real Name:</label>
+                            <input type="text" v-model="profileForm.realname" required>
+                        </div>
+                        <div class="form-group">
+                            <label>New Password (leave blank to keep current):</label>
+                            <input type="password" v-model="profileForm.password">
+                        </div>
+                        <button type="submit">Update</button>
+                        <button type="button" @click="showProfileModal = false">Cancel</button>
+                        <div v-if="message" :class="messageType">[[ message ]]</div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Contacts List -->
+            <div class="contact-grid">
+                <div v-for="contact in contacts" :key="contact.id" class="card">
+                    <h4>[[ contact.name ]]</h4>
+                    <p><strong>Phone:</strong> [[ contact.phone ]]</p>
+                    <p><strong>Email:</strong> [[ contact.email ]]</p>
+                    <p><strong>Gender:</strong> [[ contact.gender ]]</p>
+                    <p><strong>Age:</strong> [[ contact.age ]]</p>
+                    <div style="margin-top: 10px;">
+                        <button @click="editContact(contact)">Edit</button>
+                        <button class="danger" @click="deleteContact(contact.id)">Delete</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Add/Edit Contact Form -->
+            <div class="card">
+                <h4>[[ editingContact ? 'Edit Contact' : 'Add New Contact' ]]</h4>
+                <form @submit.prevent="editingContact ? updateContact() : addContact()">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div class="form-group">
+                            <label>Name:</label>
+                            <input type="text" v-model="contactForm.name" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Phone:</label>
+                            <input type="text" v-model="contactForm.phone" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Email:</label>
+                            <input type="email" v-model="contactForm.email" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Gender:</label>
+                            <select v-model="contactForm.gender" required>
+                                <option value="">Select Gender</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Age:</label>
+                            <input type="number" v-model="contactForm.age" required>
+                        </div>
+                    </div>
+                    <div v-if="editingContact" style="display: flex;">
+                        <button style="width: 50%;" type="submit">[[ editingContact ? 'Update' : 'Add' ]] Contact</button>
+                        <button style="width: 50%;" type="button" @click="cancelEdit">Cancel</button>
+                    </div>
+                    <div v-else>
+                        <button style="width: 100%;" type="submit">[[ editingContact ? 'Update' : 'Add' ]] Contact</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        delimiters: ['[[', ']]'],
+        data: {
+            currentUser: null,
+            activeTab: 'login',
+            showProfileModal: false,
+            editingContact: null,
+            contacts: [],
+            message: '',
+            messageType: '',
+            loginForm: {
+                username: '',
+                password: ''
+            },
+            registerForm: {
+                username: '',
+                password: '',
+                nickname: '',
+                realname: ''
+            },
+            profileForm: {
+                nickname: '',
+                realname: '',
+                password: ''
+            },
+            contactForm: {
+                name: '',
+                phone: '',
+                email: '',
+                gender: '',
+                age: ''
+            }
+        },
+        computed: {
+            API_URL() {
+                return 'http://localhost:5000/api';
+            }
+        },
+        methods: {
+            showMessage(text, type = 'error') {
+                this.message = text;
+                this.messageType = type;
+                setTimeout(() => {
+                    this.message = '';
+                    this.messageType = '';
+                }, 3000);
+            },
+
+            async login() {
+                try {
+                    const response = await axios.post(`${this.API_URL}/login`, this.loginForm);
+                    this.currentUser = response.data.user;
+                    this.showMessage('Login successful!', 'success');
+                    this.loadContacts();
+
+                    // Initialize profile form
+                    this.profileForm.nickname = this.currentUser.nickname;
+                    this.profileForm.realname = this.currentUser.realname;
+                } catch (error) {
+                    this.showMessage(error.response?.data?.message || 'Login failed');
+                }
+            },
+
+            async register() {
+                try {
+                    await axios.post(`${this.API_URL}/register`, this.registerForm);
+                    this.showMessage('Registration successful! Please login.', 'success');
+                    this.activeTab = 'login';
+                    this.registerForm = { username: '', password: '', nickname: '', realname: '' };
+                } catch (error) {
+                    this.showMessage(error.response?.data?.message || 'Registration failed');
+                }
+            },
+
+            logout() {
+                this.currentUser = null;
+                this.contacts = [];
+                this.loginForm = { username: '', password: '' };
+            },
+
+            async updateProfile() {
+                try {
+                    await axios.put(`${this.API_URL}/profile/${this.currentUser.id}`, this.profileForm);
+                    this.currentUser.nickname = this.profileForm.nickname;
+                    this.currentUser.realname = this.profileForm.realname;
+                    this.showProfileModal = false;
+                    this.showMessage('Profile updated successfully!', 'success');
+                    this.profileForm.password = '';
+                } catch (error) {
+                    this.showMessage(error.response?.data?.message || 'Profile update failed');
+                }
+            },
+
+            async loadContacts() {
+                try {
+                    const response = await axios.get(`${this.API_URL}/contacts`);
+                    this.contacts = response.data;
+                } catch (error) {
+                    this.showMessage('Failed to load contacts');
+                }
+            },
+
+            async addContact() {
+                try {
+                    await axios.post(`${this.API_URL}/contacts`, this.contactForm);
+                    this.showMessage('Contact added successfully!', 'success');
+                    this.resetContactForm();
+                    this.loadContacts();
+                } catch (error) {
+                    this.showMessage('Failed to add contact');
+                }
+            },
+
+            editContact(contact) {
+                this.editingContact = contact;
+                this.contactForm = { ...contact };
+            },
+
+            async updateContact() {
+                try {
+                    await axios.put(`${this.API_URL}/contacts/${this.editingContact.id}`, this.contactForm);
+                    this.showMessage('Contact updated successfully!', 'success');
+                    this.cancelEdit();
+                    this.loadContacts();
+                } catch (error) {
+                    this.showMessage('Failed to update contact');
+                }
+            },
+
+async deleteContact(contactId) {
+    if (confirm('Are you sure you want to delete this contact?')) {
+        try {
+            await axios.delete(`${this.API_URL}/contacts/${contactId}`);
+            this.showMessage('Contact deleted successfully!', 'success');
+            this.loadContacts();
+        } catch (error) {
+            this.showMessage('Failed to delete contact');
+        }
+    }
+},
+
+            cancelEdit() {
+                this.editingContact = null;
+                this.resetContactForm();
+            },
+
+            resetContactForm() {
+                this.contactForm = {
+                    name: '',
+                    phone: '',
+                    email: '',
+                    gender: '',
+                    age: ''
+                };
+            }
+        },
+        mounted() {
+            // Check if user is already logged in (from localStorage)
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                this.currentUser = JSON.parse(savedUser);
+                this.loadContacts();
+
+                // Initialize profile form
+                this.profileForm.nickname = this.currentUser.nickname;
+                this.profileForm.realname = this.currentUser.realname;
+            }
+        },
+        watch: {
+            currentUser: {
+                handler(newUser) {
+                    if (newUser) {
+                        localStorage.setItem('currentUser', JSON.stringify(newUser));
+                    } else {
+                        localStorage.removeItem('currentUser');
+                    }
+                },
+                deep: true
+            }
+        }
+    });
+</script>
+</body>
+</html>
